@@ -374,7 +374,7 @@ gs_update_ahr <- function(
   #         Tidy outputs                #
   # ----------------------------------- #
   ans <- list()
-
+  
   ans$design <- x$design
 
   ans$enroll_rate <- x$enroll_rate
@@ -394,7 +394,6 @@ gs_update_ahr <- function(
 
   ans$analysis <- data.frame(
     analysis = 1:n_analysis,
-    time = x$analysis$time,
     n = x$analysis$n,
     event = if (is.null(event_tbl)) {
       x$analysis$event
