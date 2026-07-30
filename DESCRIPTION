@@ -1,6 +1,6 @@
 Package: gsDesign2
 Title: Group Sequential Design with Non-Constant Effect
-Version: 1.1.9
+Version: 1.2.0
 Authors@R: c(
     person("Keaven", "Anderson", email = "keaven_anderson@merck.com", role = c("aut")),
     person("Yujie", "Zhao", email = "yujie.zhao@merck.com", role = c("aut", "cre")),
@@ -45,9 +45,9 @@ Suggests: covr, ggplot2, cowplot, kableExtra, knitr, rmarkdown,
         simtrial, testit (>= 1.0)
 VignetteBuilder: knitr
 LinkingTo: Rcpp
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.0.0
 NeedsCompilation: yes
-Packaged: 2026-06-30 18:26:17 UTC; zhayuji4
+Packaged: 2026-07-30 18:12:10 UTC; zhayuji4
 Author: Keaven Anderson [aut],
   Yujie Zhao [aut, cre],
   Yilong Zhang [aut],
@@ -70,4 +70,4 @@ Author: Keaven Anderson [aut],
     <https://ror.org/02891sr49>)
 Maintainer: Yujie Zhao <yujie.zhao@merck.com>
 Repository: CRAN
-Date/Publication: 2026-06-30 22:40:02 UTC
+Date/Publication: 2026-07-30 23:20:07 UTC
