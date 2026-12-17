@@ -16,7 +16,6 @@ library(gsDesign)
 library(gsDesign2)
 library(knitr)
 library(dplyr)
-library(gt)
 library(ggplot2)
 
 ## -----------------------------------------------------------------------------
@@ -25,7 +24,7 @@ enroll_rate <- define_enroll_rate(
   rate = (1:4) / 4
 )
 
-enroll_rate |> gt()
+enroll_rate |> lt()
 
 ## -----------------------------------------------------------------------------
 median_surv <- 12
@@ -37,7 +36,7 @@ fail_rate <- define_fail_rate(
   dropout_rate = .001
 )
 
-fail_rate |> gt()
+fail_rate |> lt()
 
 ## -----------------------------------------------------------------------------
 alpha <- .025
@@ -53,10 +52,10 @@ d <- fixed_design_ahr(
 ## -----------------------------------------------------------------------------
 d |>
   summary() |>
-  as_gt()
+  lt()
 
 ## -----------------------------------------------------------------------------
-d$enroll_rate |> gt()
+d$enroll_rate |> lt()
 
 ## ----echo=FALSE---------------------------------------------------------------
 ggplot(
@@ -81,7 +80,7 @@ design1s <- gs_design_ahr(
 ## -----------------------------------------------------------------------------
 design1s |>
   summary() |>
-  as_gt(
+  lt(
     title = "1-sided group sequential bound using AHR method",
     subtitle = "Lan-DeMets spending to approximate O'Brien-Fleming bound"
   )
@@ -115,7 +114,7 @@ design2ss <- gs_design_ahr(
 ## ----message=FALSE------------------------------------------------------------
 design2ss |>
   summary() |>
-  as_gt(
+  lt(
     title = "2-sided symmetric group sequential bound using AHR method",
     subtitle = "Lan-DeMets spending to approximate O'Brien-Fleming bound"
   )
@@ -146,7 +145,7 @@ design2sa <- gs_design_ahr(
 ## -----------------------------------------------------------------------------
 design2sa |>
   summary() |>
-  as_gt(
+  lt(
     title = "2-sided asymmetric group sequential bound using AHR method",
     subtitle = "Lan-DeMets spending to approximate O'Brien-Fleming bound
     for efficacy, futility disaster check at IA1, IA2 only"

@@ -1,3 +1,9 @@
+assert("to_integer.gs_design preserves upper-only bounds", {
+  x <- gs_design_ahr()
+  xi <- to_integer(x)
+  (xi$bound$bound %==% x$bound$bound)
+})
+
 assert("The IA nominal p-value is the same as the IA alpha spending.", {
   x <- gs_design_ahr(
     upper = gs_spending_bound,
@@ -15,7 +21,7 @@ assert("The IA nominal p-value is the same as the IA alpha spending.", {
   (all.equal(x$bound$`nominal p`[1], gsDesign::sfLDOF(alpha = 0.025, t = 18/30)$spend[1]))
 })
 
-assert("The statistcial information under null equals to event/4 udner equal randomization.", {
+assert("The statistcial information under null equals to event/4 under equal randomization.", {
   enroll_rate <- define_enroll_rate(duration = c(2, 2, 2, 6),
                                     rate = 1:4)
   fail_rate <- define_fail_rate(duration = Inf,
@@ -307,4 +313,40 @@ assert("The attribute `uninteger_is_from` matches the input design object", {
     attr(to_integer(x), "uninteger_is_from")
   }, character(1))
   (unname(res) %==% power_funcs)
+})
+
+assert("to_integer.gs_design retains the harm bound (test.type 7/8 equivalent)", {
+  design_ahr <- gs_design_ahr(
+    analysis_time = c(18, 30),
+    upper = gs_spending_bound,
+    upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025, param = NULL),
+    lower = gs_spending_bound,
+    lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -2),
+    harm = gs_spending_bound,
+    hpar = list(sf = gsDesign::sfHSD, total_spend = 0.05, param = -2),
+    test_harm = TRUE
+  )
+
+  result <- to_integer(design_ahr)
+
+  # The harm bound must survive the conversion to integer events
+  ("harm" %in% result$bound$bound)
+  # Cumulative harm crossing under H0 at the final analysis matches the input
+  harm_h0 <- result$bound$probability0[result$bound$bound == "harm"]
+  (abs(max(harm_h0) - 0.05) < 1e-6)
+})
+
+assert("to_integer() maintains column spending_time for AHR designs", {
+  x <- gs_design_ahr()
+  xint <- to_integer(x)
+
+  ("spending_time" %in% colnames(x$bound))
+  ("spending_time" %in% colnames(xint$bound))
+  (x$bound$spending_time == xint$bound$spending_time)
+
+  ("Spending time" %in% colnames(summary(x, display_spending_time = TRUE)))
+  ("Spending time" %in% colnames(summary(xint, display_spending_time = TRUE)))
+
+  (!"Spending time" %in% colnames(summary(x, display_spending_time = FALSE)))
+  (!"Spending time" %in% colnames(summary(xint, display_spending_time = FALSE)))
 })

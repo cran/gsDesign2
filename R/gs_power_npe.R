@@ -94,19 +94,23 @@
 #'   a logical vector of the same length as `info` should
 #'   indicate which analyses will have a lower bound.
 #' @param test_harm Indicator of which analyses should include a harm bound;
-#'   single value of `TRUE` (default) indicates all analyses;
-#'   single value of `FALSE` indicates no harm bound; otherwise,
+#'   single value of `FALSE` (default) indicates no harm bound;
+#'   single value of `TRUE` indicates all analyses; otherwise,
 #'   a logical vector of the same length as `info` should
 #'   indicate which analyses will have a harm bound.
-#'   For fixed designs, the harm bound is typically not included.
 #'   For group sequential designs, the harm bound is always smaller than the lower bound (if any).
+#'   For fixed designs, requesting a harm bound fails immediately with an error.
 #' @param r Integer value controlling grid for numerical integration as in
 #'   Jennison and Turnbull (2000); default is 18, range is 1 to 80.
 #'   Larger values provide larger number of grid points and greater accuracy.
 #'   Normally, `r` will not be changed by the user.
 #' @param tol Tolerance parameter for boundary convergence (on Z-scale); normally not changed by the user.
 #'
-#' @return A tibble with columns of
+#' @return
+#'   `gs_design_npe()` returns a tibble with the class `"gs_design_npe"`.
+#'   `gs_power_npe()` returns a data frame with the class `"gs_power_npe"`.
+#'   The columns are described below:
+#'
 #'   - `analysis`: analysis index.
 #'   - `bound`: one of value `"upper"`, `"lower"`, or `"harm"`, indicating the upper, lower, and harm bound.
 #'   - `z`: the Z-score bounds.
@@ -291,10 +295,10 @@ gs_power_npe <- function(theta = .1, theta0 = 0, theta1 = theta, # 3 theta
                          ) {
   # Check & set up parameters ----
   n_analysis <- length(info)
-  if (n_analysis == 1 && test_harm) {
+  if (n_analysis == 1 && any(test_harm)) {
     stop("gs_power_npe() harm bound cannot be tested if there is only one analysis.")
   }
-  
+
   theta  <- check_theta(theta,  n_analysis)
   theta0 <- check_theta(theta0, n_analysis)
   theta1 <- check_theta(theta1, n_analysis)
@@ -350,6 +354,9 @@ gs_power_npe <- function(theta = .1, theta0 = 0, theta1 = theta, # 3 theta
   upper_prob <- rep(NA, n_analysis)
   lower_prob <- rep(NA, n_analysis)
   harm_prob <- rep(NA, n_analysis)
+  # Close the continuation region at the final analysis for beta-spending designs
+  close_final_bound <- test_upper[n_analysis] && test_lower[n_analysis] &&
+    identical(lower, gs_spending_bound) && theta1[n_analysis] != theta0[n_analysis]
 
   # Calculate crossing prob under H1 ----
   for (k in 1:n_analysis) {
@@ -359,6 +366,10 @@ gs_power_npe <- function(theta = .1, theta0 = 0, theta1 = theta, # 3 theta
       theta = theta1, efficacy = FALSE
     )
     b[k] <- upper(k = k, par = upar, hgm1 = hgm1_0, info = info0, r = r, tol = tol, test_bound = test_upper)
+    # Set the final futility bound equal to the efficacy bound
+    if (k == n_analysis && close_final_bound) {
+      a[k] <- b[k]
+    }
     harm_z[k] <- harm(
       k = k, par = hpar, hgm1 = hgm1_harm0, info = info0, r = r, tol = tol, test_bound = test_harm,
       theta = theta0, efficacy = FALSE
@@ -460,6 +471,11 @@ gs_power_npe <- function(theta = .1, theta0 = 0, theta1 = theta, # 3 theta
         )
       }
     }
+    # Assign the remaining probability mass to futility when no final continuation region remains
+    if (k == n_analysis && close_final_bound) {
+      previous_lower_prob <- if (k > 1) sum(lower_prob[seq_len(k - 1)]) else 0
+      lower_prob[k] <- 1 - sum(upper_prob) - previous_lower_prob
+    }
   }
 
   if (all(!test_harm)) {
@@ -494,6 +510,11 @@ gs_power_npe <- function(theta = .1, theta0 = 0, theta1 = theta, # 3 theta
       info1 = rep(info1, 3)
     )
   }
+
+  # Add class for dispatch with potential S3 methods. The output is too
+  # dissimilar to the other functions like gs_power_ahr() to use the class
+  # "gs_design"
+  class(ans) <- c("gs_power_npe", class(ans))
 
   return(ans)
 }

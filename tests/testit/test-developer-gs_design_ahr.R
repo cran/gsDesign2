@@ -19,7 +19,7 @@ assert("Single analysis", {
   u1 <- x1$bound[x1$bound$bound == "upper", ]
   u2 <- x2$bounds[x2$bounds$Bound == "Upper", ]
   (x1$analysis$time %==% u2$Time)
-  (x1$analysis$event %==% u2$Events)
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (u1$z %==% u2$Z)
   (u1$probability %==% u2$Probability)
   (x1$analysis$ahr %==% u2$AHR)
@@ -36,15 +36,14 @@ assert("Multiple analysisTimes", {
   l1 <- x1$bound[x1$bound$bound == "lower", ]
   l2 <- x2$bounds[x2$bounds$Bound == "Lower", ]
   (x1$analysis$time %==% u2$Time)
-  (all.equal(x1$analysis$event, u2$Events))
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (u1$z %==% u2$Z)
   (u1$probability %==% u2$Probability)
   (x1$analysis$ahr %==% u2$AHR)
   (x1$analysis$theta %==% u2$theta)
   (x1$analysis$info %==% u2$info)
   (x1$analysis$info0 %==% u2$info0)
-  (l1$z %==% l2$Z)
-  (l1$probability %==% l2$Probability)
+  (head(l1$z, -1) %==% head(l2$Z, -1))
 })
 
 assert("Specified information fraction", {
@@ -62,8 +61,7 @@ assert("Specified information fraction", {
   (all.equal(x1$analysis$theta, u2$theta, tolerance = 1e-7))
   (all.equal(x1$analysis$info, u2$info, tolerance = 4e-8))
   (all.equal(x1$analysis$info0, u2$info0, tolerance = 4e-8))
-  (all.equal(l1$z, l2$Z, tolerance = 2e-7))
-  (all.equal(l1$probability, l2$Probability))
+  (all.equal(head(l1$z, -1), head(l2$Z, -1), tolerance = 2e-7))
 })
 
 assert("Multiple analysis times & IF and driven by times", {
@@ -74,15 +72,14 @@ assert("Multiple analysis times & IF and driven by times", {
   l1 <- x1$bound[x1$bound$bound == "lower", ]
   l2 <- x2$bounds[x2$bounds$Bound == "Lower", ]
   (x1$analysis$time %==% u2$Time)
-  (all.equal(x1$analysis$event, u2$Events))
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (u1$z %==% u2$Z)
   (u1$probability %==% u2$Probability)
   (x1$analysis$ahr %==% u2$AHR)
   (x1$analysis$theta %==% u2$theta)
   (x1$analysis$info %==% u2$info)
   (x1$analysis$info0 %==% u2$info0)
-  (l1$z %==% l2$Z)
-  (l1$probability %==% l2$Probability)
+  (head(l1$z, -1) %==% head(l2$Z, -1))
 })
 
 assert("Multiple analysis times & IF and driven by IF", {
@@ -93,15 +90,14 @@ assert("Multiple analysis times & IF and driven by IF", {
   l1 <- x1$bound[x1$bound$bound == "lower", ]
   l2 <- x2$bounds[x2$bounds$Bound == "Lower", ]
   (x1$analysis$time %==% u2$Time)
-  (all.equal(x1$analysis$event, u2$Events))
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (u1$z %==% u2$Z)
   (u1$probability %==% u2$Probability)
   (x1$analysis$ahr %==% u2$AHR)
   (x1$analysis$theta %==% u2$theta)
   (x1$analysis$info %==% u2$info)
   (x1$analysis$info0 %==% u2$info0)
-  (l1$z %==% l2$Z)
-  (l1$probability %==% l2$Probability)
+  (head(l1$z, -1) %==% head(l2$Z, -1))
 })
 
 assert("2-sided symmetric design with O'Brien-Fleming spending", {
@@ -126,7 +122,7 @@ assert("2-sided symmetric design with O'Brien-Fleming spending", {
   l1 <- x1$bound[x1$bound$bound == "lower", ]
   l2 <- x2$bounds[x2$bounds$Bound == "Lower", ]
   (all.equal(x1$analysis$time, u2$Time))
-  (all.equal(x1$analysis$event, u2$Events))
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (all.equal(u1$z, u2$Z))
   (all.equal(u1$probability, u2$Probability))
   (all.equal(x1$analysis$ahr, u2$AHR))
@@ -159,15 +155,106 @@ assert("Pocock lower spending under H1 (NPH)", {
   l1 <- x1$bound[x1$bound$bound == "lower", ]
   l2 <- x2$bounds[x2$bounds$Bound == "Lower", ]
   (x1$analysis$time %==% u2$Time)
-  (all.equal(x1$analysis$event, u2$Events))
+  (all.equal(x1$analysis$event, u2$Events, tolerance = 1e-13))
   (u1$z %==% u2$Z)
   (u1$probability %==% u2$Probability)
   (x1$analysis$ahr %==% u2$AHR)
   (x1$analysis$theta %==% u2$theta)
   (x1$analysis$info %==% u2$info)
   (x1$analysis$info0 %==% u2$info0)
-  (l1$z %==% l2$Z)
-  (l1$probability %==% l2$Probability)
+  (head(l1$z, -1) %==% head(l2$Z, -1))
+})
+
+assert("Final futility and efficacy bounds match with lower spending under beta-spending, binding/non-binding when it is PH", {
+  enroll_rate <- define_enroll_rate(
+    duration = c(2, 2, 10),
+    rate = (1:3) / 3
+  )
+  fail_rate <- define_fail_rate(
+    duration = Inf,
+    fail_rate = log(2) / 9,
+    hr = 0.6,
+    dropout_rate = 0.0001
+  )
+
+  # binding
+  x <- gs_design_ahr(
+      enroll_rate = enroll_rate, fail_rate = fail_rate,
+      alpha = 0.025, beta = 0.1,
+      info_scale = "h0_h1_info",
+      info_frac = 1:3 / 3, analysis_time = 36,
+      upper = gs_spending_bound,
+      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
+      lower = gs_spending_bound,
+      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = 3),
+      binding = TRUE, h1_spending = TRUE
+    )
+  fa_efficacy_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "upper", ]
+  fa_futility_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "lower", ]
+  (fa_efficacy_bound$z == fa_futility_bound$z)
+
+  # non-binding
+  x <- gs_design_ahr(
+      enroll_rate = enroll_rate, fail_rate = fail_rate,
+      alpha = 0.025, beta = 0.1,
+      info_scale = "h0_h1_info",
+      info_frac = 1:3 / 3, analysis_time = 36,
+      upper = gs_spending_bound,
+      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
+      lower = gs_spending_bound,
+      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = 3),
+      binding = FALSE, h1_spending = TRUE
+    )
+  fa_efficacy_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "upper", ]
+  fa_futility_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "lower", ]
+  (fa_efficacy_bound$z == fa_futility_bound$z)
+
+})
+
+assert("Final futility and efficacy bounds match with lower spending under beta-spending, binding/non-binding when it is NPH", {
+  enroll_rate <- define_enroll_rate(
+    duration = c(2, 2, 10),
+    rate = (1:3) / 3
+  )
+  fail_rate <- define_fail_rate(
+    duration = c(3, Inf),
+    fail_rate = log(2) / 9,
+    hr = c(1, 0.6),
+    dropout_rate = 0.0001
+  )
+
+  # binding
+  x <- gs_design_ahr(
+      enroll_rate = enroll_rate, fail_rate = fail_rate,
+      alpha = 0.025, beta = 0.1,
+      info_scale = "h0_h1_info",
+      info_frac = 1:3 / 3, analysis_time = 36,
+      upper = gs_spending_bound,
+      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
+      lower = gs_spending_bound,
+      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = 3),
+      binding = TRUE, h1_spending = TRUE
+    )
+  fa_efficacy_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "upper", ]
+  fa_futility_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "lower", ]
+  (fa_efficacy_bound$z == fa_futility_bound$z)
+
+  # non-binding
+  x <- gs_design_ahr(
+      enroll_rate = enroll_rate, fail_rate = fail_rate,
+      alpha = 0.025, beta = 0.1,
+      info_scale = "h0_h1_info",
+      info_frac = 1:3 / 3, analysis_time = 36,
+      upper = gs_spending_bound,
+      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
+      lower = gs_spending_bound,
+      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = 3),
+      binding = FALSE, h1_spending = TRUE
+    )
+  fa_efficacy_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "upper", ]
+  fa_futility_bound <- x$bound[x$bound$analysis == 3 & x$bound$bound == "lower", ]
+  (fa_efficacy_bound$z == fa_futility_bound$z)
+
 })
 
 assert("Spending time when both efficacy and futility bound are fixed", {
@@ -184,7 +271,7 @@ assert("Spending time when both efficacy and futility bound are fixed", {
   (!("spending_time" %in% names(x$bound)))
 })
 
-assert("Pre-specificed spending time", {
+assert("Pre-specified spending time", {
 
   # one-sided design
   x <- gs_design_ahr(alpha = 0.025,
@@ -298,21 +385,21 @@ assert("Harm bound is not provided when it is a fixed design", {
 
 assert("Harm bound is always below the lower bound in a group sequential design", {
   x1 <- gs_design_ahr(analysis_time = c(12, 24, 36), info_frac = NULL,
-                      upper = gs_spending_bound, 
-                      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025), 
+                      upper = gs_spending_bound,
+                      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
                       test_upper = TRUE,
-                      lower = gs_spending_bound, 
-                      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -2), 
+                      lower = gs_spending_bound,
+                      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -2),
                       test_lower = TRUE,
                       harm = gs_spending_bound,
                       hpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -4),
                       test_harm = TRUE)
   x2 <- gs_power_ahr(analysis_time = NULL, event = c(10, 50, 70),
-                      upper = gs_spending_bound, 
-                      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025), 
+                      upper = gs_spending_bound,
+                      upar = list(sf = gsDesign::sfLDOF, total_spend = 0.025),
                       test_upper = TRUE,
-                      lower = gs_spending_bound, 
-                      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -2), 
+                      lower = gs_spending_bound,
+                      lpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -2),
                       test_lower = TRUE,
                       harm = gs_spending_bound,
                       hpar = list(sf = gsDesign::sfHSD, total_spend = 0.1, param = -4),

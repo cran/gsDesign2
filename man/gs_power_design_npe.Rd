@@ -137,12 +137,12 @@ default of \code{FALSE} is recommended.}
 \item{hpar}{Parameters passed to \code{harm}, which can be set up similarly as \code{lpar.}}
 
 \item{test_harm}{Indicator of which analyses should include a harm bound;
-single value of \code{TRUE} (default) indicates all analyses;
-single value of \code{FALSE} indicates no harm bound; otherwise,
+single value of \code{FALSE} (default) indicates no harm bound;
+single value of \code{TRUE} indicates all analyses; otherwise,
 a logical vector of the same length as \code{info} should
 indicate which analyses will have a harm bound.
-For fixed designs, the harm bound is typically not included.
-For group sequential designs, the harm bound is always smaller than the lower bound (if any).}
+For group sequential designs, the harm bound is always smaller than the lower bound (if any).
+For fixed designs, requesting a harm bound fails immediately with an error.}
 
 \item{r}{Integer value controlling grid for numerical integration as in
 Jennison and Turnbull (2000); default is 18, range is 1 to 80.
@@ -152,7 +152,9 @@ Normally, \code{r} will not be changed by the user.}
 \item{tol}{Tolerance parameter for boundary convergence (on Z-scale); normally not changed by the user.}
 }
 \value{
-A tibble with columns of
+\code{gs_design_npe()} returns a tibble with the class \code{"gs_design_npe"}.
+\code{gs_power_npe()} returns a data frame with the class \code{"gs_power_npe"}.
+The columns are described below:
 \itemize{
 \item \code{analysis}: analysis index.
 \item \code{bound}: one of value \code{"upper"}, \code{"lower"}, or \code{"harm"}, indicating the upper, lower, and harm bound.

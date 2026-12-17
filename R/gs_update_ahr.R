@@ -35,6 +35,35 @@
 #' The data frame `event_tbl = data.frame(analysis = c(1, 1, 2, 2), event = c(30, 100, 30, 200))`
 #' indicates that 30 events were observed during the delayed effect period,
 #' 130 events were observed at the IA, and 230 events were observed at the FA.
+#' @param test_upper Indicator of which analyses should include an upper
+#' (efficacy) bound in the updated design; single value of `TRUE` (default) or a
+#' logical vector of length equal to the updated number of analyses. Default
+#' `NULL` reuses the setting of the original design `x`.
+#' @param test_lower Indicator of which analyses should include a lower
+#' (futility) bound in the updated design, specified as for `test_upper`.
+#' @param test_harm Indicator of which analyses should include a harm bound in
+#' the updated design, specified as for `test_upper`.
+#' @param lower,lpar Optional. By default the original `x$input$lower` and
+#' `x$input$lpar` are reused. If the lower bound of the original design is fixed
+#' (i.e., `x$input$lower = gs_b`) and analyses are added or deleted at time of
+#' analysis, the original `lpar` vector is, by default, extended (by repeating its
+#' last value) or truncated to the updated number of analyses, e.g.,
+#' `c(-1, -Inf, -Inf)` becomes `c(-1, -Inf, -Inf, -Inf)` when an analysis is added
+#' and `c(-1, -Inf)` when one is deleted. Alternatively, users can input other
+#' values to `lower` and `lpar`, for either a fixed boundary (e.g.,
+#' `lower = gs_b, lpar = c(-1, -0.5, -Inf, -Inf)`, where the length of `lpar` must
+#' match the updated number of analyses) or a spending boundary. They are used
+#' only when `event_tbl` is provided.
+#'
+#' @details
+#' The updated number of analyses is the larger of the length of `ustime` and
+#' the largest value in the `analysis` column of `event_tbl`, so the monitoring
+#' schedule may differ from the original design `x`. (When neither is supplied,
+#' e.g. an alpha-only update, the original number of analyses is kept.) When the
+#' number of analyses changes, `test_upper`, `test_lower`, and `test_harm` must
+#' be supplied with the updated length.
+#'
+#' Sample size (`n`) is not reported in the updated analysis table.
 #'
 #' @return A list with input parameters, enrollment rate, failure rate, analysis, and bound.
 #'
@@ -125,7 +154,7 @@
 #' # ------------------------------------------------- #
 #' enroll_rate <- define_enroll_rate(stratum = c("A", "B"), duration = c(12, 12), rate = c(1, 1))
 #'
-#' # We assumme there are 2 strata, "A" and "B".
+#' # We assume there are 2 strata, "A" and "B".
 #' # For each stratum, there are delayed effect for the first 3 months.
 #' # After the delayed effect, the HR is 0.8 for stratum A and 0.5 for stratum B.
 #' fail_rate <- define_fail_rate(stratum = c("A", "A", "B", "B"),
@@ -195,7 +224,12 @@ gs_update_ahr <- function(
     alpha = NULL,
     ustime = NULL,
     lstime = NULL,
-    event_tbl = NULL) {
+    event_tbl = NULL,
+    test_upper = NULL,
+    test_lower = NULL,
+    test_harm = NULL,
+    lower = NULL,
+    lpar = NULL) {
 
   # ----------------------------------- #
   #         Check inputs                #
@@ -214,20 +248,56 @@ gs_update_ahr <- function(
     stop("gs_update_ahr(): lstime is not needed for one-sided design.")
   }
 
-  # Check if futility bound is fixed. In other words, check if is the provided
-  # function to compute lower bounds equivalent to gsDesign2::gs_b()
-  gs_b_observed <- try(x$input$lower(par = 4:2, k = 2), silent = TRUE)
-  gs_b_expected <- gs_b(par = 4:2, k = 2)
-  fixed_futility_bound <- identical(gs_b_observed, gs_b_expected)
+  # Check if the upper/lower bounds are fixed, i.e., are gs_b(); like the other
+  # gs_* functions, accept bound functions given as strings via match.fun()
+  lower_update <- match.fun(lower %||% x$input$lower)
+  fixed_futility_bound <- identical(lower_update, gs_b)
   if (fixed_futility_bound && !is.null(lstime)) {
     stop("gs_update_ahr(): lstime is not needed for two-sided design with fixed futility bounds.")
+  }
+  if (identical(match.fun(x$input$upper), gs_b) && fixed_futility_bound) {
+    message("gs_update_ahr(): the efficacy and futility bounds are unchanged as they are fixed boundaries from the original design.")
   }
 
   # ----------------------------------- #
   #         Get parameters              #
   # ----------------------------------- #
-  # Get the total number of analyses
-  n_analysis <- nrow(x$analysis)
+  # Get the total number of analyses. When event_tbl and/or ustime are provided,
+  # the updated design may have a different number of analyses than the original
+  # design: ustime gives one spending time per analysis, and event_tbl may carry
+  # observed events for analyses beyond the original design. event_tbl may also
+  # only contain the analyses observed so far (e.g. the IA of a two-analysis
+  # design), so it can under-count; take the larger of the two.
+  n_analysis <- max(length(ustime),
+                    if (!is.null(event_tbl)) max(event_tbl$analysis) else 0L)
+  if (n_analysis == 0L) n_analysis <- nrow(x$analysis)
+
+  # Resolve the testing selections and harm bound settings. By default we reuse
+  # the settings of the original design; callers may override them, which is
+  # required when the number of analyses changes.
+  test_upper <- test_upper %||% x$input$test_upper
+  test_lower <- test_lower %||% x$input$test_lower
+  test_harm  <- test_harm  %||% x$input$test_harm %||% FALSE
+  harm       <- x$input$harm %||% gs_b
+  hpar       <- x$input$hpar %||% -Inf
+
+  # Recycle scalar testing selections to the updated number of analyses
+  if (length(test_upper) == 1) test_upper <- rep(test_upper, n_analysis)
+  if (length(test_lower) == 1) test_lower <- rep(test_lower, n_analysis)
+  if (length(test_harm)  == 1) test_harm  <- rep(test_harm,  n_analysis)
+
+  # Validate that every per-analysis input matches the updated number of analyses
+  lens <- c(ustime = length(ustime), lstime = length(lstime),
+            test_upper = length(test_upper), test_lower = length(test_lower),
+            test_harm = length(test_harm))
+  lens <- lens[names(lens) %in% c("test_upper", "test_lower", "test_harm") | lens > 0]
+  if (is.numeric(lpar) && length(lpar) != n_analysis) stop(sprintf(
+    "gs_update_ahr(): the updated design has %d analyses, so a fixed lpar must have length %d.",
+    n_analysis, n_analysis))
+  if (any(lens != n_analysis)) stop(sprintf(
+    "gs_update_ahr(): the updated design has %d analyses, but %s ha%s length %s.",
+    n_analysis, toString(names(lens)[lens != n_analysis]),
+    if (sum(lens != n_analysis) > 1) "ve" else "s", toString(lens[lens != n_analysis])))
 
   # Get the updated alpha
   if (is.null(alpha) && !is.null(x$input$alpha)) {
@@ -249,7 +319,7 @@ gs_update_ahr <- function(
 
     # Check if ustime and lstime matches the spending time of the original design
     if (!is.null(ustime) && any(ustime != x$input$upar$timing)) {
-      stop("gs_update_ahr(): timing specificed in the original design (x) is different from the updated timing (ustime, lstime).")
+      stop("gs_update_ahr(): timing specified in the original design (x) is different from the updated timing (ustime, lstime).")
     }
 
     # Update alpha ---
@@ -272,9 +342,10 @@ gs_update_ahr <- function(
                                  info1 = x$analysis$info,
                                  info_scale = x$input$info_scale,
                                  upper = x$input$upper, upar = upar_update,
-                                 test_upper = x$input$test_upper,
+                                 test_upper = test_upper,
                                  lower = x$input$lower, lpar = x$input$lpar,
-                                 test_lower = x$input$test_lower,
+                                 test_lower = test_lower,
+                                 harm = harm, hpar = hpar, test_harm = test_harm,
                                  binding = x$input$binding)
 
     # Update boundaries and crossing prob under H1 ----
@@ -292,9 +363,10 @@ gs_update_ahr <- function(
                                  info1 = NULL,
                                  info_scale = x$input$info_scale,
                                  upper = x$input$upper, upar = upar_update,
-                                 test_upper = x$input$test_upper,
+                                 test_upper = test_upper,
                                  lower = x$input$lower, lpar = x$input$lpar,
-                                 test_lower = x$input$test_lower,
+                                 test_lower = test_lower,
+                                 harm = harm, hpar = hpar, test_harm = test_harm,
                                  binding = x$input$binding)
   } else {
     # ----------------------------------- #
@@ -309,6 +381,8 @@ gs_update_ahr <- function(
       if (!(i %in% event_tbl$analysis)) {
         # if there is no observed data at analysis i,
         # for example, we only observed IA data and FA data is unavailable yet
+        if (i > nrow(x$analysis)) stop(sprintf(
+          "gs_update_ahr(): analysis %d is beyond the original design, so its events must be provided in event_tbl.", i))
         blinded_est_new <- data.frame(event = x$analysis$event[i],
                                       ahr = x$analysis$ahr[i],
                                       theta = x$analysis$theta[i],
@@ -331,14 +405,14 @@ gs_update_ahr <- function(
     }
 
     # Update timing
-    upar_update  <- x$input$upar
-    lpar_update <- x$input$lpar
+    upar_update <- x$input$upar
+    lpar_update <- lpar %||% resize_fixed_par(x$input$lpar, n_analysis)
 
     if (one_sided) {
       upar_update$timing <- ustime
     } else {
       upar_update$timing <- ustime
-      if(is.list(x$input$lpar)) {
+      if(is.list(lpar_update)) {
         lpar_update$timing <- lstime
       }
     }
@@ -352,9 +426,10 @@ gs_update_ahr <- function(
                                  info = blinded_est$info0,
                                  info_scale = "h0_info",
                                  upper = x$input$upper, upar = upar_update,
-                                 test_upper = x$input$test_upper,
-                                 lower = x$input$lower, lpar = lpar_update,
-                                 test_lower = x$input$test_lower,
+                                 test_upper = test_upper,
+                                 lower = lower_update, lpar = lpar_update,
+                                 test_lower = test_lower,
+                                 harm = harm, hpar = hpar, test_harm = test_harm,
                                  binding = x$input$binding)
 
     # Update boundaries and crossing prob under H1
@@ -364,9 +439,10 @@ gs_update_ahr <- function(
                                  info = blinded_est$info0,
                                  info_scale = "h0_info",
                                  upper = x$input$upper, upar = upar_update,
-                                 test_upper = x$input$test_upper,
-                                 lower = x$input$lower, lpar = lpar_update,
-                                 test_lower = x$input$test_lower,
+                                 test_upper = test_upper,
+                                 lower = lower_update, lpar = lpar_update,
+                                 test_lower = test_lower,
+                                 harm = harm, hpar = hpar, test_harm = test_harm,
                                  binding = x$input$binding)
   }
 
@@ -374,7 +450,7 @@ gs_update_ahr <- function(
   #         Tidy outputs                #
   # ----------------------------------- #
   ans <- list()
-  
+
   ans$design <- x$design
 
   ans$enroll_rate <- x$enroll_rate
@@ -392,9 +468,16 @@ gs_update_ahr <- function(
       select(analysis, bound, probability, probability0, z, `~hr at bound`, `nominal p`)
   )
 
+  # Remove hack once gsDesign2/simtrial/Shiny apps are synced on the behavior
+  # of returning skipped bounds
+  if (!xfun::check_old_package('simtrial', '1.1.0')) {
+    # drop bounds that are not tested at an analysis (infinite z), consistent
+    # with gs_power_ahr()/gs_design_ahr()
+    ans$bound <- ans$bound |> filter(!is.infinite(z))
+  }
+
   ans$analysis <- data.frame(
     analysis = 1:n_analysis,
-    n = x$analysis$n,
     event = if (is.null(event_tbl)) {
       x$analysis$event
     } else {

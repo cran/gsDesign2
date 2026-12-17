@@ -9,7 +9,12 @@ gs_update_ahr(
   alpha = NULL,
   ustime = NULL,
   lstime = NULL,
-  event_tbl = NULL
+  event_tbl = NULL,
+  test_upper = NULL,
+  test_lower = NULL,
+  test_harm = NULL,
+  lower = NULL,
+  lpar = NULL
 )
 }
 \arguments{
@@ -34,12 +39,45 @@ and the second interval follows with an HR of 0.6.
 The data frame \code{event_tbl = data.frame(analysis = c(1, 1, 2, 2), event = c(30, 100, 30, 200))}
 indicates that 30 events were observed during the delayed effect period,
 130 events were observed at the IA, and 230 events were observed at the FA.}
+
+\item{test_upper}{Indicator of which analyses should include an upper
+(efficacy) bound in the updated design; single value of \code{TRUE} (default) or a
+logical vector of length equal to the updated number of analyses. Default
+\code{NULL} reuses the setting of the original design \code{x}.}
+
+\item{test_lower}{Indicator of which analyses should include a lower
+(futility) bound in the updated design, specified as for \code{test_upper}.}
+
+\item{test_harm}{Indicator of which analyses should include a harm bound in
+the updated design, specified as for \code{test_upper}.}
+
+\item{lower, lpar}{Optional. By default the original \code{x$input$lower} and
+\code{x$input$lpar} are reused. If the lower bound of the original design is fixed
+(i.e., \code{x$input$lower = gs_b}) and analyses are added or deleted at time of
+analysis, the original \code{lpar} vector is, by default, extended (by repeating its
+last value) or truncated to the updated number of analyses, e.g.,
+\code{c(-1, -Inf, -Inf)} becomes \code{c(-1, -Inf, -Inf, -Inf)} when an analysis is added
+and \code{c(-1, -Inf)} when one is deleted. Alternatively, users can input other
+values to \code{lower} and \code{lpar}, for either a fixed boundary (e.g.,
+\verb{lower = gs_b, lpar = c(-1, -0.5, -Inf, -Inf)}, where the length of \code{lpar} must
+match the updated number of analyses) or a spending boundary. They are used
+only when \code{event_tbl} is provided.}
 }
 \value{
 A list with input parameters, enrollment rate, failure rate, analysis, and bound.
 }
 \description{
 Group sequential design using average hazard ratio under non-proportional hazards
+}
+\details{
+The updated number of analyses is the larger of the length of \code{ustime} and
+the largest value in the \code{analysis} column of \code{event_tbl}, so the monitoring
+schedule may differ from the original design \code{x}. (When neither is supplied,
+e.g. an alpha-only update, the original number of analyses is kept.) When the
+number of analyses changes, \code{test_upper}, \code{test_lower}, and \code{test_harm} must
+be supplied with the updated length.
+
+Sample size (\code{n}) is not reported in the updated analysis table.
 }
 \examples{
 library(gsDesign)
@@ -126,7 +164,7 @@ gs_update_ahr(x = x, alpha = 0.05)
 # ------------------------------------------------- #
 enroll_rate <- define_enroll_rate(stratum = c("A", "B"), duration = c(12, 12), rate = c(1, 1))
 
-# We assumme there are 2 strata, "A" and "B".
+# We assume there are 2 strata, "A" and "B".
 # For each stratum, there are delayed effect for the first 3 months.
 # After the delayed effect, the HR is 0.8 for stratum A and 0.5 for stratum B.
 fail_rate <- define_fail_rate(stratum = c("A", "A", "B", "B"),
